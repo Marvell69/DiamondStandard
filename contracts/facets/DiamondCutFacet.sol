@@ -8,8 +8,11 @@ pragma solidity ^0.8.0;
 
 import { IDiamondCut } from "../interfaces/IDiamondCut.sol";
 import { LibDiamond } from "../libraries/LibDiamond.sol";
+import { AppStorage } from "../AppStorage.sol";
 
 contract DiamondCutFacet is IDiamondCut {
+    AppStorage internal s;
+
     /// @notice Add/replace/remove any number of functions and optionally execute
     ///         a function with delegatecall
     /// @param _diamondCut Contains the facet addresses and function selectors
@@ -21,7 +24,13 @@ contract DiamondCutFacet is IDiamondCut {
         address _init,
         bytes calldata _calldata
     ) external override {
-        LibDiamond.enforceIsContractOwner();
+        // Bootstrap: before multisig is initialized (threshold == 0), contract owner can cut.
+        // After initialization, only internal self-calls are allowed (via MultisigFacet flow).
+        if (s.multisigThreshold == 0) {
+            LibDiamond.enforceIsContractOwner();
+        } else {
+            require(msg.sender == address(this), "Only multisig");
+        }
         LibDiamond.diamondCut(_diamondCut, _init, _calldata);
     }
 }

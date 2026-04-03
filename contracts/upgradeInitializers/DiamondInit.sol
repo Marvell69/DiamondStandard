@@ -13,6 +13,7 @@ import { IDiamondLoupe } from "../interfaces/IDiamondLoupe.sol";
 import { IDiamondCut } from "../interfaces/IDiamondCut.sol";
 import { IERC173 } from "../interfaces/IERC173.sol";
 import { IERC165 } from "../interfaces/IERC165.sol";
+import { AppStorage } from "../AppStorage.sol";
 
 // It is exapected that this contract is customized if you want to deploy your diamond
 // with data from a deployment script. Use the init function to initialize state variables
@@ -20,9 +21,7 @@ import { IERC165 } from "../interfaces/IERC165.sol";
 
 contract DiamondInit {    
 
-    // You can add parameters to this function in order to pass in 
-    // data to set your own state variables
-    function init() external {
+    function init(address[] memory multisigMembers, uint256 threshold, string memory erc20Name, string memory erc20Symbol, uint8 erc20Decimals) external {
         // adding ERC165 data
         LibDiamond.DiamondStorage storage ds = LibDiamond.diamondStorage();
         ds.supportedInterfaces[type(IERC165).interfaceId] = true;
@@ -30,12 +29,24 @@ contract DiamondInit {
         ds.supportedInterfaces[type(IDiamondLoupe).interfaceId] = true;
         ds.supportedInterfaces[type(IERC173).interfaceId] = true;
 
-        // add your own state variables 
-        // EIP-2535 specifies that the `diamondCut` function takes two optional 
-        // arguments: address _init and bytes calldata _calldata
-        // These arguments are used to execute an arbitrary function using delegatecall
-        // in order to set state variables in the diamond during deployment or an upgrade
-        // More info here: https://eips.ethereum.org/EIPS/eip-2535#diamond-interface 
+        // Initialize AppStorage
+        AppStorage storage s;
+        assembly {
+            s.slot := 0
+        }
+        s.multisigMembers = multisigMembers;
+        s.multisigThreshold = threshold;
+        for (uint i = 0; i < multisigMembers.length; i++) {
+            s.isMultisigMember[multisigMembers[i]] = true;
+        }
+
+        // Initialize ERC20
+        s.erc20Name = erc20Name;
+        s.erc20Symbol = erc20Symbol;
+        s.erc20Decimals = erc20Decimals;
+        // Mint initial supply to deployer or multisig
+        s.erc20TotalSupply = 1000000 * 10**erc20Decimals;
+        s.erc20Balances[msg.sender] = s.erc20TotalSupply;
     }
 
 
